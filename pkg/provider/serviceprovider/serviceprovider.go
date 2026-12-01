@@ -98,3 +98,18 @@ func (sp *ServiceProvider) ValidateRedirectSignature(request, relayState, sigAlg
 
 	return signature.ValidateRedirect(sigAlg, elementToSign, signatureValue, sp.signerPublicKey)
 }
+
+// VerifySignedElement verifies the enveloped signature of el against the
+// signing certificates in this service provider's metadata and returns the
+// element as it was signed. It fails if the element carries no signature or
+// the metadata holds no signing certificate.
+func (sp *ServiceProvider) VerifySignedElement(el *etree.Element) (*etree.Element, error) {
+	if sp.Metadata == nil || sp.Metadata.SPSSODescriptor == nil {
+		return nil, fmt.Errorf("service provider has no SPSSODescriptor")
+	}
+	certs, err := getSigningCertsFromMetadata(sp.Metadata)
+	if err != nil {
+		return nil, err
+	}
+	return signature.ValidatePostElement(certs, el)
+}

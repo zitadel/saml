@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rsa"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"html/template"
 	"io"
@@ -51,6 +52,16 @@ type IdentityProviderConfig struct {
 	WantAuthRequestsSigned string
 	Insecure               bool
 
+	// EnableAttributeQuery serves the SAML attribute authority: the SOAP
+	// AttributeQuery endpoint and its AttributeAuthorityDescriptor in the
+	// metadata. It is off by default. When on, every query must be signed by
+	// the requesting service provider, name this attribute service as its
+	// Destination and carry an IssueInstant no older than five minutes, so a
+	// query signed for another IdP cannot be replayed here. The storage must
+	// implement AttributeQueryStorage, which decides which users that provider
+	// may read.
+	EnableAttributeQuery bool `yaml:"EnableAttributeQuery"`
+
 	Endpoints *EndpointConfig `yaml:"Endpoints"`
 }
 
@@ -84,6 +95,11 @@ type Endpoints struct {
 }
 
 func NewIdentityProvider(metadata Endpoint, conf *IdentityProviderConfig, storage IDPStorage) (_ *IdentityProvider, err error) {
+	if conf.EnableAttributeQuery {
+		if _, ok := storage.(AttributeQueryStorage); !ok {
+			return nil, errors.New("EnableAttributeQuery requires the storage to implement AttributeQueryStorage")
+		}
+	}
 	idp := &IdentityProvider{
 		storage:          storage,
 		metadataEndpoint: &metadata,
@@ -172,13 +188,16 @@ type Route struct {
 }
 
 func (p *IdentityProvider) GetRoutes() []*Route {
-	return []*Route{
+	routes := []*Route{
 		{p.endpoints.certificateEndpoint.Relative(), p.certificateHandleFunc},
 		{p.endpoints.callbackEndpoint.Relative(), p.callbackHandleFunc},
 		{p.endpoints.singleSignOnEndpoint.Relative(), p.ssoHandleFunc},
 		{p.endpoints.singleLogoutEndpoint.Relative(), p.logoutHandleFunc},
-		{p.endpoints.attributeEndpoint.Relative(), p.attributeQueryHandleFunc},
 	}
+	if p.conf.EnableAttributeQuery {
+		routes = append(routes, &Route{p.endpoints.attributeEndpoint.Relative(), p.attributeQueryHandleFunc})
+	}
+	return routes
 }
 
 func (p *IdentityProvider) GetServiceProvider(ctx context.Context, entityID string) (*serviceprovider.ServiceProvider, error) {
@@ -186,23 +205,6 @@ func (p *IdentityProvider) GetServiceProvider(ctx context.Context, entityID stri
 }
 
 func verifyRequestDestinationOfAuthRequest(metadata *md.IDPSSODescriptorType, request *samlp.AuthnRequestType) error {
-	// google provides no destination in their requests
-	if request.Destination != "" {
-		foundEndpoint := false
-		for _, sso := range metadata.SingleSignOnService {
-			if request.Destination == sso.Location {
-				foundEndpoint = true
-				break
-			}
-		}
-		if !foundEndpoint {
-			return fmt.Errorf("destination of request is unknown")
-		}
-	}
-	return nil
-}
-
-func verifyRequestDestinationOfAttrQuery(metadata *md.IDPSSODescriptorType, request *samlp.AttributeQueryType) error {
 	// google provides no destination in their requests
 	if request.Destination != "" {
 		foundEndpoint := false

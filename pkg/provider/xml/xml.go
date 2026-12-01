@@ -116,6 +116,16 @@ func DecodeAttributeQuery(request string) (*samlp.AttributeQueryType, error) {
 	return attrEnv.Body.AttributeQuery, nil
 }
 
+// DecodeAttributeQueryElement decodes a bare AttributeQuery element, as
+// returned by signature verification.
+func DecodeAttributeQueryElement(request string) (*samlp.AttributeQueryType, error) {
+	attrQuery := &samlp.AttributeQueryType{}
+	if err := xml.NewDecoder(strings.NewReader(request)).Decode(attrQuery); err != nil {
+		return nil, err
+	}
+	return attrQuery, nil
+}
+
 func DecodeLogoutRequest(encoding string, message string) (*samlp.LogoutRequestType, error) {
 	data, err := InflateAndDecode(encoding, true, message)
 	if err != nil {

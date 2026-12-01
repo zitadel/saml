@@ -88,68 +88,71 @@ func (p *IdentityProviderConfig) getMetadata(
 		cacheDuration = p.MetadataIDPConfig.CacheDuration
 	}
 
-	return &md.IDPSSODescriptorType{
-			XMLName:                    xml.Name{},
-			WantAuthnRequestsSigned:    p.WantAuthRequestsSigned,
-			Id:                         NewID(),
-			ValidUntil:                 validUntil,
-			CacheDuration:              cacheDuration,
-			ProtocolSupportEnumeration: "urn:oasis:names:tc:SAML:2.0:protocol",
-			ErrorURL:                   p.MetadataIDPConfig.ErrorURL,
-			SingleSignOnService: []md.EndpointType{
-				{
-					Binding:  RedirectBinding,
-					Location: endpoints.singleSignOnEndpoint.Absolute(issuer),
-				}, {
-					Binding:  PostBinding,
-					Location: endpoints.singleSignOnEndpoint.Absolute(issuer),
-				},
+	idpMetadata := &md.IDPSSODescriptorType{
+		XMLName:                    xml.Name{},
+		WantAuthnRequestsSigned:    p.WantAuthRequestsSigned,
+		Id:                         NewID(),
+		ValidUntil:                 validUntil,
+		CacheDuration:              cacheDuration,
+		ProtocolSupportEnumeration: "urn:oasis:names:tc:SAML:2.0:protocol",
+		ErrorURL:                   p.MetadataIDPConfig.ErrorURL,
+		SingleSignOnService: []md.EndpointType{
+			{
+				Binding:  RedirectBinding,
+				Location: endpoints.singleSignOnEndpoint.Absolute(issuer),
+			}, {
+				Binding:  PostBinding,
+				Location: endpoints.singleSignOnEndpoint.Absolute(issuer),
 			},
-			//TODO definition for more profiles
-			AttributeProfile: []string{
-				"urn:oasis:names:tc:SAML:2.0:profiles:attribute:basic",
-			},
-			Attribute: attrsSaml,
-			SingleLogoutService: []md.EndpointType{
-				{
-					Binding:  RedirectBinding,
-					Location: endpoints.singleLogoutEndpoint.Absolute(issuer),
-				},
-				{
-					Binding:  PostBinding,
-					Location: endpoints.singleLogoutEndpoint.Absolute(issuer),
-				},
-			},
-			NameIDFormat:  []string{"urn:oasis:names:tc:SAML:2.0:nameid-format:persistent"},
-			Signature:     nil,
-			KeyDescriptor: idpKeyDescriptors,
-
-			Organization:  nil,
-			ContactPerson: nil,
 		},
-		&md.AttributeAuthorityDescriptorType{
-			XMLName:                    xml.Name{},
-			Id:                         NewID(),
-			ValidUntil:                 validUntil,
-			CacheDuration:              cacheDuration,
-			ProtocolSupportEnumeration: "urn:oasis:names:tc:SAML:2.0:protocol",
-			ErrorURL:                   p.MetadataIDPConfig.ErrorURL,
-			AttributeService: []md.EndpointType{{
-				Binding:  "urn:oasis:names:tc:SAML:2.0:bindings:SOAP",
-				Location: endpoints.attributeEndpoint.Absolute(issuer),
-			}},
-			NameIDFormat: []string{"urn:oasis:names:tc:SAML:2.0:nameid-format:persistent"},
-			//TODO definition for more profiles
-			AttributeProfile: []string{
-				"urn:oasis:names:tc:SAML:2.0:profiles:attribute:basic",
+		//TODO definition for more profiles
+		AttributeProfile: []string{
+			"urn:oasis:names:tc:SAML:2.0:profiles:attribute:basic",
+		},
+		Attribute: attrsSaml,
+		SingleLogoutService: []md.EndpointType{
+			{
+				Binding:  RedirectBinding,
+				Location: endpoints.singleLogoutEndpoint.Absolute(issuer),
 			},
-			Attribute:     attrsSaml,
-			Signature:     nil,
-			KeyDescriptor: idpKeyDescriptors,
+			{
+				Binding:  PostBinding,
+				Location: endpoints.singleLogoutEndpoint.Absolute(issuer),
+			},
+		},
+		NameIDFormat:  []string{"urn:oasis:names:tc:SAML:2.0:nameid-format:persistent"},
+		Signature:     nil,
+		KeyDescriptor: idpKeyDescriptors,
 
-			Organization:  nil,
-			ContactPerson: nil,
-		}
+		Organization:  nil,
+		ContactPerson: nil,
+	}
+	if !p.EnableAttributeQuery {
+		return idpMetadata, nil
+	}
+	return idpMetadata, &md.AttributeAuthorityDescriptorType{
+		XMLName:                    xml.Name{},
+		Id:                         NewID(),
+		ValidUntil:                 validUntil,
+		CacheDuration:              cacheDuration,
+		ProtocolSupportEnumeration: "urn:oasis:names:tc:SAML:2.0:protocol",
+		ErrorURL:                   p.MetadataIDPConfig.ErrorURL,
+		AttributeService: []md.EndpointType{{
+			Binding:  "urn:oasis:names:tc:SAML:2.0:bindings:SOAP",
+			Location: endpoints.attributeEndpoint.Absolute(issuer),
+		}},
+		NameIDFormat: []string{"urn:oasis:names:tc:SAML:2.0:nameid-format:persistent"},
+		//TODO definition for more profiles
+		AttributeProfile: []string{
+			"urn:oasis:names:tc:SAML:2.0:profiles:attribute:basic",
+		},
+		Attribute:     attrsSaml,
+		Signature:     nil,
+		KeyDescriptor: idpKeyDescriptors,
+
+		Organization:  nil,
+		ContactPerson: nil,
+	}
 }
 
 func (c *Config) getMetadata(
@@ -189,8 +192,12 @@ func (c *Config) getMetadata(
 				{Text: c.Organisation.URL},
 			},
 		}
-		entity.AttributeAuthorityDescriptor.Organization = org
-		entity.IDPSSODescriptor.Organization = org
+		if entity.AttributeAuthorityDescriptor != nil {
+			entity.AttributeAuthorityDescriptor.Organization = org
+		}
+		if entity.IDPSSODescriptor != nil {
+			entity.IDPSSODescriptor.Organization = org
+		}
 	}
 
 	if c.ContactPerson != nil {
@@ -205,8 +212,12 @@ func (c *Config) getMetadata(
 				TelephoneNumber: []string{c.ContactPerson.TelephoneNumber},
 			},
 		}
-		entity.AttributeAuthorityDescriptor.ContactPerson = contactPerson
-		entity.IDPSSODescriptor.ContactPerson = contactPerson
+		if entity.AttributeAuthorityDescriptor != nil {
+			entity.AttributeAuthorityDescriptor.ContactPerson = contactPerson
+		}
+		if entity.IDPSSODescriptor != nil {
+			entity.IDPSSODescriptor.ContactPerson = contactPerson
+		}
 	}
 
 	return entity, nil

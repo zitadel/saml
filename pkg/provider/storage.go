@@ -27,5 +27,14 @@ type AuthStorage interface {
 
 type UserStorage interface {
 	SetUserinfoWithUserID(ctx context.Context, applicationID string, userinfo models.AttributeSetter, userID string, attributes []int) (err error)
+	// Deprecated: attribute queries call AttributeQueryStorage instead; this
+	// method is no longer called and will be removed.
 	SetUserinfoWithLoginName(ctx context.Context, userinfo models.AttributeSetter, loginName string, attributes []int) (err error)
+}
+
+// AttributeQueryStorage answers SAML attribute queries. A storage must
+// implement it to serve them. applicationID is the service provider that
+// signed the query; the storage decides which users it may read.
+type AttributeQueryStorage interface {
+	SetUserinfoForAttributeQuery(ctx context.Context, applicationID string, userinfo models.AttributeSetter, loginName string, attributes []int) (err error)
 }

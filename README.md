@@ -37,7 +37,7 @@ Supported SAML features:
 | Metadata signing        | yes                                                  |
 | Response encryption     | [no](https://github.com/zitadel/zitadel/issues/3090) |
 | Assertion Query/Request | no                                                   |
-| Attribute Query         | yes                                                  |
+| Attribute Query         | opt-in (`EnableAttributeQuery`), signed queries only |
 | NameID Mapping          | no                                                   |
 
 ## Resources

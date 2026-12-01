@@ -188,6 +188,9 @@ func makeAttributeQueryResponse(
 
 	response := makeResponse(NewID(), requestID, "", now.Format(timeFormat), StatusCodeSuccess, "", issuer)
 	assertion := makeAssertion(requestID, "", "", now.Format(timeFormat), now.Add(expiration).Format(timeFormat), issuer, attributes.GetNameID(), providedAttrs, entityID, false)
+	// An attribute statement is not proof of authentication: without a bearer
+	// subject confirmation, an SP cannot take this assertion as a Web SSO login.
+	assertion.Subject.SubjectConfirmation = nil
 	response.Assertion = *assertion
 	return response
 }

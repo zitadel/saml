@@ -130,6 +130,18 @@ func Create(signer xmlsig.Signer, data interface{}) (*xml_dsig.SignatureType, er
 }
 
 func ValidatePost(certs []*x509.Certificate, el *etree.Element) error {
+	_, err := ValidatePostElement(certs, el)
+	return err
+}
+
+// ValidatePostElement verifies the enveloped signature of el against certs and
+// returns the element as it was signed. A missing signature is an error.
+// Callers must read the request from the returned element only, never from
+// the input, so that content outside the signed element cannot be smuggled in.
+func ValidatePostElement(certs []*x509.Certificate, el *etree.Element) (*etree.Element, error) {
+	if len(certs) == 0 {
+		return nil, fmt.Errorf("no certificate to verify the signature against")
+	}
 	certificateStore := dsig.MemoryX509CertificateStore{
 		Roots: certs,
 	}
@@ -147,19 +159,18 @@ func ValidatePost(certs []*x509.Certificate, el *etree.Element) error {
 
 	ctx, err := etreeutils.NSBuildParentContext(el)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	ctx, err = ctx.SubContext(el)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	el, err = etreeutils.NSDetatch(ctx, el)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
-	_, err = validationContext.Validate(el)
-	return err
+	return validationContext.Validate(el)
 }
 
 func CreateRedirect(signingContext *dsig.SigningContext, query string) ([]byte, error) {
