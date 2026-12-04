@@ -39,19 +39,30 @@ func verifyRedirectSignature(
 	errF func(error),
 ) func() error {
 	return func() error {
+		// Every path out of here has to go through errF, which is how the caller
+		// learns the reason. Returning the error alone leaves the caller holding
+		// whatever it had before and the SAML status message reads %!w(<nil>).
 		if authRequest() == "" {
-			return fmt.Errorf("no authrequest provided but required")
+			err := fmt.Errorf("no authrequest provided but required")
+			errF(err)
+			return err
 		}
 		if sig() == "" {
-			return fmt.Errorf("no signature provided but required")
+			err := fmt.Errorf("no signature provided but required")
+			errF(err)
+			return err
 		}
 		if sigAlg() == "" {
-			return fmt.Errorf("no signature algorithm provided but required")
+			err := fmt.Errorf("no signature algorithm provided but required")
+			errF(err)
+			return err
 		}
 
 		spInstance := sp()
-		if sp == nil {
-			return fmt.Errorf("no service provider instance provided but required")
+		if spInstance == nil {
+			err := fmt.Errorf("no service provider instance provided but required")
+			errF(err)
+			return err
 		}
 
 		err := spInstance.ValidateRedirectSignature(
